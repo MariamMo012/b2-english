@@ -235,10 +235,9 @@ select.ghost{appearance:none;-webkit-appearance:none;max-width:158px;text-overfl
   border-left:3px solid rgba(255,194,61,.7); font-size:13.5px; line-height:1.48; color:#f8e6b8}
 .notebox b{display:block; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#ffc23d; margin-bottom:5px}
 .fbhead{position:relative}
-.sticker{font-size:46px; line-height:1; margin-left:auto; flex:0 0 auto; padding-left:8px;
-  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif;
-  opacity:0; transform:scale(.2) rotate(-18deg); transform-origin:50% 58%;
-  filter:drop-shadow(0 8px 16px rgba(0,0,0,.55))}
+.sticker{margin-left:auto; flex:0 0 auto; padding-left:8px; display:flex; align-items:center;
+  opacity:0; transform:scale(.2) rotate(-18deg); transform-origin:50% 58%}
+.sticker svg{width:52px; height:52px; display:block; filter:drop-shadow(0 9px 16px rgba(0,0,0,.6))}
 .sticker.on{animation:stickerIn .62s cubic-bezier(.2,1.55,.4,1) forwards}
 @keyframes stickerIn{
   0%{opacity:0; transform:scale(.2) rotate(-22deg)}
@@ -759,6 +758,26 @@ function buildHome(){
   $('btnAll').onclick = function(){ startQuiz(DATA.slice(), 'All units'); };
 }
 
+
+var STK = {
+  correct: '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sk1" x1="0" y1="0" x2="1" y2="1">'
+    + '<stop offset="0" stop-color="#3ff0b6"/><stop offset="1" stop-color="#11b085"/></linearGradient></defs>'
+    + '<circle cx="32" cy="32" r="31" fill="#ffffff"/>'
+    + '<circle cx="32" cy="32" r="27" fill="url(#sk1)"/>'
+    + '<path d="M19.5 33.2 27.8 41.6 45 23.4" fill="none" stroke="#04322a" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  wrong: '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sk2" x1="0" y1="0" x2="1" y2="1">'
+    + '<stop offset="0" stop-color="#ff6f81"/><stop offset="1" stop-color="#d81a45"/></linearGradient></defs>'
+    + '<g transform="rotate(-8 32 32)"><rect x="5.5" y="5.5" width="53" height="53" rx="16" fill="#ffffff"/>'
+    + '<rect x="9.5" y="9.5" width="45" height="45" rx="12.5" fill="url(#sk2)"/>'
+    + '<path d="M23.5 23.5 40.5 40.5 M40.5 23.5 23.5 40.5" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/></g></svg>',
+  also: '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sk3" x1="0" y1="0" x2="1" y2="1">'
+    + '<stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f0a112"/></linearGradient></defs>'
+    + '<g transform="rotate(45 32 32)"><rect x="10" y="10" width="44" height="44" rx="12" fill="#ffffff"/>'
+    + '<rect x="13.5" y="13.5" width="37" height="37" rx="9" fill="url(#sk3)"/></g>'
+    + '<path d="M16 30.5 23 37.5 36 22" fill="none" stroke="#3d2800" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<path d="M27 43 34 50 47 29" fill="none" stroke="#3d2800" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
 /* ---------------- quiz ---------------- */
 var S = { set: [], idx: 0, ans: [], score: 0, scored: 0, label: '', streak: 0 };
 
@@ -804,7 +823,7 @@ function paint(){
   fb.className = 'fb';
   var sEl = $('sticker');
   sEl.className = 'sticker';
-  sEl.textContent = '';
+  sEl.innerHTML = '';
   $('fbTitle').textContent = '';
   $('fbBody').textContent = '';
   $('fbKey').hidden = true;
@@ -834,9 +853,8 @@ function answer(pick){
   else { st = 'wrong'; }
   S.ans[S.idx] = { pick: pick, state: st };
 
-  var EMO = { correct:'\uD83D\uDD25', also:'\uD83E\uDD1D', wrong:'\uD83D\uDC80', none:'\uD83E\uDD14' };
   var sk = $('sticker');
-  sk.textContent = EMO[st] || '';
+  sk.innerHTML = STK[st] || STK.wrong;
   sk.className = 'sticker';
   void sk.offsetWidth;
   sk.className = 'sticker on';
