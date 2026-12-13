@@ -730,7 +730,7 @@ function unlockAudio(){
   try{ if(actx && actx.state === 'suspended') actx.resume(); }catch(e){}
   if(pendingRead){ pendingRead = false; setTimeout(autoSpeak, 40); }
 }
-['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){
+['pointerdown','touchstart','mousedown','click','keydown'].forEach(function(ev){
   document.addEventListener(ev, unlockAudio, true);
 });
 
