@@ -114,6 +114,15 @@ h1 .grad{background:linear-gradient(100deg,#ffb08a 0%,#ff5a1f 46%,#ff2d55 100%);
 }
 .btn-tricky:active{transform:scale(.975)}
 .fine{font-size:11.5px; color:#6f6a8c; margin-top:22px; text-align:center; letter-spacing:.02em}
+.soundline{display:inline-flex; align-items:center; gap:9px; margin:24px 0 0; padding:10px 16px;
+  border-radius:999px; background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.09);
+  color:#e6dfe2; font-size:12.5px; font-weight:750; letter-spacing:.01em; transition:background .18s, color .18s}
+.soundline:active{transform:scale(.97)}
+.soundline svg{width:17px; height:17px; flex:0 0 auto; stroke:currentColor; fill:none; stroke-width:1.95; stroke-linecap:round; stroke-linejoin:round}
+.soundline .sl2{font-weight:600; color:#9a90a2}
+.soundline.off{color:#8d8598; background:rgba(255,255,255,.03)}
+.soundline.off svg{color:#ff5a3c}
+.soundline + .fine{margin-top:14px}
 
 /* ---------- quiz bar ---------- */
 .bar{
@@ -420,7 +429,12 @@ select.ghost{appearance:none;-webkit-appearance:none;max-width:158px;text-overfl
   </button>
   <div class="unit-grid" id="units"></div>
   <button class="btn-tricky" id="btnFlag"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg><span id="flagLabel">The tricky ones</span></button>
-  <p class="fine">Works with no internet &middot; tap the speaker to switch sound off</p>
+  <button class="soundline" id="btnHomeMute" aria-label="Toggle sound">
+    <svg viewBox="0 0 24 24" id="muteIcon3"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    <span id="homeMuteLabel">Sound on</span>
+    <span class="sl2" id="homeMuteHint">questions read aloud</span>
+  </button>
+  <p class="fine">Works with no internet</p>
   <p class="listening"><span class="eq"><i></i><i></i><i></i></span>Revising to Stray Kids, The Weeknd, Laufey</p>
   <div class="listen">
     <a href="https://open.spotify.com/playlist/37i9dQZEVXgvB5RBaHv7jx" target="_blank" rel="noopener">
@@ -601,6 +615,15 @@ function buzz(pattern){
 var synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
 var voices = [], chosenVoice = null, speakSeq = null, speakIdx = 0, speakingNow = false;
 
+function vrank(v){
+  var l = String(v.lang || '').toLowerCase().replace('_','-'), r = 5;
+  if(l === 'en-gb') r = 0;
+  else if(l === 'en-us') r = 1;
+  else if(l.indexOf('en-') === 0) r = 2;
+  else if(l.indexOf('en') === 0) r = 3;
+  if(v.localService) r -= 0.5;
+  return r;
+}
 function loadVoices(){
   if(!synth) return;
   try{
@@ -608,6 +631,7 @@ function loadVoices(){
     for(i = 0; i < all.length; i++){
       if(/^en([-_]|$)/i.test(all[i].lang || '')) en.push(all[i]);
     }
+    en.sort(function(a,b){ return vrank(a) - vrank(b); });
     voices = en;
     var sel = $('voiceSel');
     if(!sel) return;
@@ -622,8 +646,11 @@ function loadVoices(){
       }
       chosenVoice = null;
       if(want !== ''){
-        var w = parseInt(want, 10);
-        if(w >= 0 && w < en.length) chosenVoice = en[w];
+        for(i = 0; i < en.length; i++){ if(en[i].name === want){ chosenVoice = en[i]; break; } }
+        if(!chosenVoice){
+          var w = parseInt(want, 10);
+          if(w >= 0 && w < en.length) chosenVoice = en[w];
+        }
       }
       if(!chosenVoice) chosenVoice = en[0];
       sel.value = String(en.indexOf(chosenVoice));
@@ -661,13 +688,51 @@ function speakQuestion(){
   if(speakingNow){ stopSpeech(); return; }
   var q = S.set[S.idx];
   if(!q) return;
+  say(qSeq(q));
+}
+
+/* auto read: question + options when it appears, answer + verdict on tap */
+var unlocked = false, pendingRead = false;
+function quizOn(){ return $('quiz').classList.contains('on'); }
+function qSeq(q){
   var seq = [plain(q.q)], i;
-  for(i = 0; i < q.o.length; i++) seq.push(LETTER[i] + '. ' + q.o[i]);
+  for(i = 0; i < q.o.length; i++) seq.push(LETTER[i] + '. ' + plain(q.o[i]));
+  return seq;
+}
+function aSeq(q, pick, st){
+  var seq = [LETTER[pick] + '. ' + plain(q.o[pick]) + '.'];
+  if(st === 'correct') seq.push('Correct.');
+  else if(st === 'also') seq.push('Also correct. The exam key marks ' + LETTER[q.a] + ': ' + plain(q.o[q.a]) + '.');
+  else if(st === 'wrong') seq.push('Not quite. The answer is ' + LETTER[q.a] + ': ' + plain(q.o[q.a]) + '.');
+  else seq.push('There is no correct option in this one.');
+  return seq;
+}
+function say(seq){
+  if(!synth || muted || !seq || !seq.length) return;
+  if(!unlocked){ pendingRead = true; return; }
+  try{ synth.cancel(); }catch(e){}
   speakSeq = seq; speakIdx = 0; speakingNow = true;
-  $('btnSpeak').classList.add('speaking');
-  $('speakLabel').textContent = 'Stop';
+  var b = $('btnSpeak');
+  if(b) b.classList.add('speaking');
+  var l = $('speakLabel');
+  if(l) l.textContent = 'Stop';
   speakNext();
 }
+function autoSpeak(){
+  if(!synth || muted || !quizOn()) return;
+  var q = S.set[S.idx];
+  if(!q) return;
+  say(qSeq(q));
+}
+function unlockAudio(){
+  if(unlocked) return;
+  unlocked = true;
+  try{ if(actx && actx.state === 'suspended') actx.resume(); }catch(e){}
+  if(pendingRead){ pendingRead = false; setTimeout(autoSpeak, 40); }
+}
+['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){
+  document.addEventListener(ev, unlockAudio, true);
+});
 
 /* ---------------- mute ---------------- */
 var ICON_ON  = '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>';
@@ -685,6 +750,14 @@ function paintMute(){
     var lb = $('speakLabel');
     if(lb && !speakingNow) lb.textContent = muted ? 'Sound off' : 'Read aloud';
   }
+  var hm = $('muteIcon3');
+  if(hm) hm.innerHTML = muted ? ICON_OFF : ICON_ON;
+  var hb = $('btnHomeMute');
+  if(hb) hb.classList.toggle('off', muted);
+  var hl = $('homeMuteLabel');
+  if(hl) hl.textContent = muted ? 'Sound off' : 'Sound on';
+  var hh = $('homeMuteHint');
+  if(hh) hh.textContent = muted ? 'tap to hear the questions' : 'questions read aloud';
 }
 function toggleMute(){
   muted = !muted;
@@ -794,6 +867,7 @@ function startQuiz(list, label){
 }
 
 function paint(){
+  stopSpeech();
   var q = S.set[S.idx], m = umeta(q.u);
   $('posText').innerHTML = (S.idx + 1) + ' <small>/ ' + S.set.length + '</small>';
   $('barTopic').textContent = q.t;
@@ -837,6 +911,8 @@ function paint(){
 
   if(synth) $('btnSpeak').hidden = false;
   else $('btnSpeak').hidden = true;
+
+  autoSpeak();
 }
 
 var TICK = '<svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>';
@@ -931,6 +1007,8 @@ function answer(pick){
     note.hidden = false;
     $('fbNoteText').textContent = q.note;
   }
+
+  say(aSeq(q, pick, st));
 
   $('scoreText').textContent = S.score;
   $('fill').style.width = ((S.idx + 1) / S.set.length * 100) + '%';
@@ -1121,11 +1199,12 @@ $('btnNext').onclick = goNext;
 $('btnStart').onclick = function(){ show('home'); };
 $('btnQuit').onclick = function(){ stopSpeech(); show('home'); };
 $('btnMute').onclick = toggleMute;
+$('btnHomeMute').onclick = toggleMute;
 $('btnRevMute').onclick = toggleMute;
 $('btnSpeak').onclick = speakQuestion;
 $('voiceSel').onchange = function(){
   var i = parseInt(this.value, 10);
-  if(voices[i]){ chosenVoice = voices[i]; LS.set('b2.voice', String(i)); }
+  if(voices[i]){ chosenVoice = voices[i]; LS.set('b2.voice', voices[i].name || String(i)); }
 };
 $('btnReview').onclick = function(){ buildReview(); show('review'); };
 $('btnRevBack').onclick = function(){ show('result'); };
